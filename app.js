@@ -3,8 +3,9 @@
   "use strict";
 
   var JSON_URL = "https://www.emfcamp.org/schedule/2026.json";
-  var FAV_API = "https://www.emfcamp.org/api/schedule-item/"; // + id + "/favourite"
-  var FAV_KEY = "emf2026_favs";
+  var FAV_IDS_KEY = "emf2026_fav_ids";
+  var FAV_TEXT_KEY = "emf2026_fav_text";
+  var FAV_URL_KEY = "emf2026_fav_url";
   var BANNER_KEY = "emf2026_banner_dismissed";
 
   // Colour per session type. Dark text is used on all of these.
@@ -29,27 +30,19 @@
     })[t] || t;
   }
 
-  // ---- Favourites (localStorage) ----
-  function loadFavs() {
-    try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); }
+  // ---- Favourites (read-only, sourced from the user's favourites.json) ----
+  function loadFavIds() {
+    try { return new Set(JSON.parse(localStorage.getItem(FAV_IDS_KEY) || "[]")); }
     catch (e) { return new Set(); }
   }
-  function saveFavs(set) {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
-  }
-  var favs = loadFavs();
+  var favs = loadFavIds();
   function isFav(id) { return favs.has(id); }
-  function setFav(id, on) {
-    if (on) favs.add(id); else favs.delete(id);
-    saveFavs(favs);
-  }
 
   // ---- State ----
-  var rawItems = [];        // schedule items from JSON
-  var allEvents = [];       // flattened calendar events
-  var venues = [];          // unique venue names
-  var ec = null;            // calendar instance
-  var syncWarned = false;
+  var rawItems = [];
+  var allEvents = [];
+  var venues = [];
+  var ec = null;
 
   var els = {
     status: document.getElementById("status"),
@@ -62,31 +55,27 @@
     banner: document.getElementById("banner"),
     bannerText: document.getElementById("banner-text"),
     bannerClose: document.getElementById("banner-close"),
-    overlay: document.getElementById("detail-overlay")
+    favInput: document.getElementById("fav-input"),
+    favLoad: document.getElementById("fav-load"),
+    favClear: document.getElementById("fav-clear"),
+    favStatus: document.getElementById("fav-status"),
+    favOpenLink: document.getElementById("fav-open-link")
   };
 
-  var selectedTypes = new Set();  // empty = all
-  var selectedVenues = new Set(); // empty = all
+  var selectedTypes = new Set();
+  var selectedVenues = new Set();
 
   function setStatus(msg) { els.status.textContent = msg || ""; }
-
-  function showBanner(msg) {
-    els.bannerText.textContent = msg;
-    els.banner.hidden = false;
-  }
+  function showBanner(msg) { els.bannerText.textContent = msg; els.banner.hidden = false; }
 
   // ---- Data loading ----
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
-
-  // "2026-07-16 11:00:00" -> "2026-07-16T11:00:00" (naive local time)
   function toLocalIso(s) { return String(s).replace(" ", "T"); }
 
   function buildEvents() {
     allEvents = [];
     var venueSet = new Set();
     rawItems.forEach(function (item) {
-      // Seed local favourites from the server-provided flag the first time.
-      if (item.is_fave && !favs.has(item.id)) { favs.add(item.id); }
       (item.occurrences || []).forEach(function (occ) {
         venueSet.add(occ.venue);
         allEvents.push({
@@ -102,15 +91,12 @@
             type: item.type,
             venue: occ.venue,
             names: item.names || "",
-            pronouns: item.pronouns || "",
             description: item.description || item.short_description || "",
-            link: item.link,
-            mapLink: occ.map_link
+            link: item.link
           }
         });
       });
     });
-    saveFavs(favs);
     venues = Array.from(venueSet).sort();
   }
 
@@ -129,93 +115,76 @@
 
   function visibleEvents() { return allEvents.filter(eventMatchesFilters); }
 
-  function refresh() {
-    if (!ec) return;
-    ec.setOption("events", visibleEvents());
+  function refresh() { if (ec) ec.setOption("events", visibleEvents()); }
+
+  // ---- Favourites input handling ----
+  function extractIds(data) {
+    // Accept an array of item objects (favourites.json), or an array of ids.
+    if (!Array.isArray(data)) throw new Error("Expected a JSON array");
+    return data.map(function (x) {
+      if (x && typeof x === "object") return x.id;
+      return x;
+    }).filter(function (n) { return typeof n === "number"; });
   }
 
-  // ---- Favourite toggling ----
-  function updateStarsFor(itemId) {
-    // Re-render so event stars reflect new state, and update open dialog.
+  function applyFavIds(ids, sourceLabel) {
+    favs = new Set(ids);
+    try { localStorage.setItem(FAV_IDS_KEY, JSON.stringify(Array.from(favs))); } catch (e) {}
+    var known = ids.filter(function (id) {
+      return rawItems.some(function (it) { return it.id === id; });
+    }).length;
+    els.favStatus.textContent = "★ " + favs.size + " favourite" + (favs.size === 1 ? "" : "s") +
+      " loaded" + (rawItems.length ? " (" + known + " matched in schedule)" : "") +
+      (sourceLabel ? " · " + sourceLabel : "");
     refresh();
-    var favBtn = document.getElementById("detail-fav");
-    if (favBtn && favBtn.dataset.itemId == String(itemId)) {
-      applyFavBtn(favBtn, isFav(itemId));
-    }
   }
 
-  function applyFavBtn(btn, on) {
-    btn.classList.toggle("is-fav", on);
-    btn.textContent = on ? "★ Favourited" : "☆ Add favourite";
-  }
+  async function loadFavouritesFromInput() {
+    var text = els.favInput.value.trim();
+    if (!text) { els.favStatus.textContent = "Paste your favourites.json contents or link first."; return; }
+    try { localStorage.setItem(FAV_TEXT_KEY, text); } catch (e) {}
 
-  async function toggleFav(itemId) {
-    var want = !isFav(itemId);
-    setFav(itemId, want);          // optimistic local update
-    updateStarsFor(itemId);
-    try {
-      var res = await fetch(FAV_API + itemId + "/favourite", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "content-type": "application/json; charset=utf-8" },
-        body: "{}"
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      var data = await res.json();
-      setFav(itemId, !!data.is_favourite); // adopt server truth
-      updateStarsFor(itemId);
-      setStatus("Favourites synced with emfcamp.org");
-    } catch (e) {
-      // Cross-origin PUT is blocked unless you are logged in on emfcamp.org
-      // and this page is served from that origin. Keep the local favourite.
-      if (!syncWarned) {
-        syncWarned = true;
-        showBanner("Heads up: favourites are saved in this browser. Live sync to " +
-          "emfcamp.org only works when you're signed in there and this page is " +
-          "served from emfcamp.org (the favourite API blocks cross-site requests).");
+    if (/^https?:\/\//i.test(text)) {
+      // A URL was pasted. Keep it for the "open" link, then try a direct fetch.
+      els.favOpenLink.href = text;
+      try { localStorage.setItem(FAV_URL_KEY, text); } catch (e) {}
+      els.favStatus.textContent = "Fetching…";
+      try {
+        var res = await fetch(text, { cache: "no-cache" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        applyFavIds(extractIds(await res.json()), "fetched");
+      } catch (e) {
+        els.favStatus.textContent = "";
+        showBanner("Couldn't fetch that URL from the browser (emfcamp.org's " +
+          "favourites.json sends no CORS headers, so cross-site fetches are " +
+          "blocked). Open your favourites.json (link above), copy everything, " +
+          "and paste the JSON here instead.");
       }
-      setStatus("Saved locally (emfcamp.org sync unavailable)");
+      return;
+    }
+
+    // Otherwise treat the pasted text as raw JSON.
+    try {
+      applyFavIds(extractIds(JSON.parse(text)), "pasted");
+    } catch (e) {
+      els.favStatus.textContent = "That doesn't look like valid favourites JSON (" + e.message + ").";
     }
   }
 
-  // ---- Detail dialog ----
-  function openDetail(ev) {
-    var p = ev.extendedProps;
-    document.getElementById("detail-type").textContent = typeLabel(p.type);
-    document.getElementById("detail-type").style.background = typeColor(p.type);
-    document.getElementById("detail-title").textContent = ev.title;
-
-    var start = ev.start, end = ev.end;
-    var dayFmt = { weekday: "long", day: "numeric", month: "long" };
-    var timeFmt = { hour: "2-digit", minute: "2-digit" };
-    var when = start.toLocaleDateString(undefined, dayFmt) + ", " +
-      start.toLocaleTimeString(undefined, timeFmt) + " – " +
-      end.toLocaleTimeString(undefined, timeFmt);
-    document.getElementById("detail-when").textContent = when;
-
-    var where = document.getElementById("detail-where");
-    where.textContent = "📍 " + p.venue;
-    var names = document.getElementById("detail-names");
-    names.textContent = p.names ? ("👤 " + p.names + (p.pronouns ? " (" + p.pronouns + ")" : "")) : "";
-    names.style.display = p.names ? "" : "none";
-
-    document.getElementById("detail-desc").textContent = p.description || "";
-
-    var link = document.getElementById("detail-link");
-    link.href = p.link;
-
-    var favBtn = document.getElementById("detail-fav");
-    favBtn.dataset.itemId = p.itemId;
-    applyFavBtn(favBtn, isFav(p.itemId));
-    favBtn.onclick = function () { toggleFav(p.itemId); };
-
-    els.overlay.hidden = false;
+  function clearFavourites() {
+    favs = new Set();
+    els.favInput.value = "";
+    try {
+      localStorage.removeItem(FAV_IDS_KEY);
+      localStorage.removeItem(FAV_TEXT_KEY);
+      localStorage.removeItem(FAV_URL_KEY);
+    } catch (e) {}
+    els.favStatus.textContent = "Favourites cleared.";
+    refresh();
   }
-  function closeDetail() { els.overlay.hidden = true; }
 
   // ---- Filters UI ----
   function buildFilterUI() {
-    // Types
     els.typeFilters.innerHTML = "";
     Object.keys(TYPE_COLORS).forEach(function (t) {
       if (!rawItems.some(function (i) { return i.type === t; })) return;
@@ -235,7 +204,6 @@
       els.typeFilters.appendChild(label);
     });
 
-    // Venues
     els.venueFilters.innerHTML = "";
     venues.forEach(function (v) {
       var label = document.createElement("label");
@@ -316,21 +284,18 @@
         timeGridWeek: "Week",
         dayGridMonth: "Month"
       },
-      views: {
-        resourceTimeGridDay: { pointer: true }
-      },
       resources: venues.map(function (v) { return { id: v, title: v }; }),
       events: visibleEvents(),
       eventContent: eventContent,
       eventClick: function (info) {
-        info.jsEvent && info.jsEvent.preventDefault();
-        openDetail(info.event);
+        // Open the session's page on emfcamp.org in a new tab.
+        if (info.jsEvent) info.jsEvent.preventDefault();
+        var link = info.event.extendedProps.link;
+        if (link) window.open(link, "_blank", "noopener");
       },
       datesSet: function (info) {
-        // keep the day selector roughly in sync
         var d = info.start ? isoDate(info.start) : null;
         if (d && els.daySelect.value !== d) {
-          // only set if it's an available option
           for (var i = 0; i < els.daySelect.options.length; i++) {
             if (els.daySelect.options[i].value === d) { els.daySelect.value = d; break; }
           }
@@ -356,8 +321,12 @@
       var days = buildDaySelect();
       var firstDay = days[0] || "2026-07-16";
       if (!ec) { initCalendar(firstDay); }
-      else { ec.setOption("resources", venues.map(function (v) { return { id: v, title: v }; })); refresh(); }
+      else {
+        ec.setOption("resources", venues.map(function (v) { return { id: v, title: v }; }));
+        refresh();
+      }
       setStatus(rawItems.length + " sessions · " + allEvents.length + " occurrences");
+      if (favs.size) applyFavIds(Array.from(favs), "saved");
     } catch (e) {
       setStatus("Failed to load schedule");
       showBanner("Could not load the schedule from emfcamp.org (" + e.message +
@@ -367,20 +336,29 @@
     }
   }
 
+  // ---- Restore saved favourites input ----
+  function restoreFavUI() {
+    try {
+      var savedText = localStorage.getItem(FAV_TEXT_KEY);
+      var savedUrl = localStorage.getItem(FAV_URL_KEY);
+      if (savedText) els.favInput.value = savedText;
+      if (savedUrl) els.favOpenLink.href = savedUrl;
+      if (favs.size) {
+        els.favStatus.textContent = "★ " + favs.size + " favourite" +
+          (favs.size === 1 ? "" : "s") + " loaded (saved)";
+      }
+    } catch (e) {}
+  }
+
   // ---- Wire up ----
   els.reload.addEventListener("click", load);
   els.search.addEventListener("input", debounce(refresh, 150));
   els.favOnly.addEventListener("change", refresh);
+  els.favLoad.addEventListener("click", loadFavouritesFromInput);
+  els.favClear.addEventListener("click", clearFavourites);
   els.bannerClose.addEventListener("click", function () {
     els.banner.hidden = true;
     try { localStorage.setItem(BANNER_KEY, "1"); } catch (e) {}
-  });
-  document.getElementById("detail-close").addEventListener("click", closeDetail);
-  els.overlay.addEventListener("click", function (e) {
-    if (e.target === els.overlay) closeDetail();
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeDetail();
   });
 
   function debounce(fn, ms) {
@@ -388,5 +366,6 @@
     return function () { clearTimeout(t); t = setTimeout(fn, ms); };
   }
 
+  restoreFavUI();
   load();
 })();

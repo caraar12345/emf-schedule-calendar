@@ -18,9 +18,10 @@ self-contained — **no build step and no server required**. Just open
   with a legend in the *Types* filter.
 - **Filtering** by type, by venue, by free-text search (title, people,
   venue, description), and a *Favourites only* toggle.
-- **Session detail dialog** with description, time, venue, presenters, a
-  favourite button, and a link to the session on emfcamp.org.
-- **Favourites** persisted in the browser (`localStorage`).
+- **Click a session to open its page on emfcamp.org** in a new tab (for the
+  full details, and to add/remove it from your favourites there).
+- **Favourites highlighting** — paste your personal `favourites.json` to mark
+  the sessions you've starred with a ★ and filter to just those.
 
 ## Running it
 
@@ -31,39 +32,51 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Any static host (GitHub Pages, Netlify, S3, …) works too.
+Any static host works too — see *Deploying to GitHub Pages* below.
 
-## About favourites & the emfcamp.org API
+## Favourites
 
-Marking a favourite on emfcamp.org is a same-origin, cookie-authenticated
-`PUT` to `https://www.emfcamp.org/api/schedule-item/<id>/favourite`.
+emfcamp.org exposes your starred sessions at a personal, tokenised URL:
 
-That endpoint **does not send CORS headers**, so a browser will block the
-request from any origin other than `www.emfcamp.org` itself. There is no
-pure client-side way around this (and the site sets `frame-ancestors 'none'`,
-so it can't be iframed either).
+```
+https://www.emfcamp.org/favourites.json?token=<your-token>
+```
 
-This app therefore handles favourites as follows:
+Ideally the app would just fetch that, but the endpoint **sends no CORS
+headers**, so a browser blocks a hosted page from reading it cross-origin.
+Rather than route your token through a third-party CORS proxy (which would
+expose it), favourites are loaded by **pasting the data in**:
 
-1. **Local first** — toggling a favourite is stored immediately in
-   `localStorage`, so the *Favourites only* filter and the stars always work,
-   regardless of where the app is hosted.
-2. **Best-effort live sync** — it also attempts the real `PUT` with
-   `credentials: "include"`. This succeeds **only** if the page is served from
-   `www.emfcamp.org` and you're signed in there; otherwise the cross-site
-   request is blocked and the app falls back to the local favourite (a
-   one-time notice explains this).
+1. Open the **★ My favourites** panel in the toolbar.
+2. Click the **favourites.json** link (or paste your tokenised URL into the
+   box and press *Load* — a direct fetch is attempted first).
+3. If the fetch is CORS-blocked, open the link, copy the JSON, and paste the
+   contents into the box, then press *Load favourites*.
 
-If you want true server-side sync, the app would need to be served from the
-emfcamp.org origin, or emfcamp would need to add CORS headers (with a specific
-`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`) to
-the favourite endpoint.
+The favourited session IDs (and the text you pasted) are cached in
+`localStorage`, so they persist across reloads. This is **read-only** — to
+change your favourites, click a session to open it on emfcamp.org and star it
+there. It also accepts a plain array of IDs, e.g. `[206, 76, 18]`.
+
+Nothing about your token ever leaves your browser: there's no server and no
+third-party proxy involved.
+
+## Deploying to GitHub Pages
+
+`.github/workflows/deploy.yml` publishes the site on every push to `main`
+using the official GitHub Pages actions (no build step — the folder is
+uploaded as-is).
+
+One-time setup: in the repository, go to **Settings → Pages → Build and
+deployment → Source** and select **GitHub Actions**. After the next push to
+`main`, the site is served at `https://<user>.github.io/<repo>/`.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `index.html` | Page shell, toolbar and detail dialog markup |
+| `index.html` | Page shell, toolbar and favourites panel markup |
 | `app.js` | Data loading, filtering, calendar setup, favourites |
 | `styles.css` | Dark theme and layout |
 | `vendor/event-calendar.min.js` / `.css` | vkurko/calendar, vendored (MIT) |
+| `.github/workflows/deploy.yml` | GitHub Pages deployment |
