@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EMF 2026 Schedule</title>
+  <meta name="description" content="Browse the Electromagnetic Field 2026 schedule as a calendar and see your favourites." />
+  <link rel="stylesheet" href="vendor/event-calendar.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>EMF&nbsp;2026 Schedule</h1>
+      <span class="tagline">Electromagnetic Field &middot; 16&ndash;19 July 2026</span>
+    </div>
+    <div class="header-actions">
+      <span id="status" class="status" role="status"></span>
+      <button id="reload" class="btn" title="Reload schedule">&#x21bb; Reload</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    <span id="banner-text"></span>
+    <button id="banner-close" class="banner-close" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <div class="toolbar">
+    <input id="search" class="search" type="search" placeholder="Search talks, workshops, people&hellip;" autocomplete="off" aria-label="Search the schedule" />
+
+    <label class="fav-toggle">
+      <input id="fav-only" type="checkbox" />
+      <span>&#9733; Favourites only</span>
+    </label>
+
+    <details class="filter-menu">
+      <summary>Types</summary>
+      <div id="type-filters" class="filter-list"></div>
+    </details>
+
+    <details class="filter-menu">
+      <summary>Venues</summary>
+      <div id="venue-filters" class="filter-list"></div>
+    </details>
+
+    <details class="filter-menu" id="fav-menu">
+      <summary>&#9733; My favourites</summary>
+      <div class="filter-list fav-panel">
+        <p class="fav-help">
+          Paste the contents of your personal
+          <a id="fav-open-link" href="https://www.emfcamp.org/favourites.json" target="_blank" rel="noopener">favourites.json</a>
+          (or its URL) to highlight the sessions you&rsquo;ve starred on emfcamp.org.
+        </p>
+        <textarea id="fav-input" class="fav-textarea" rows="4"
+          aria-label="Paste your favourites.json contents or URL"
+          placeholder='Paste favourites.json contents, or a link like https://www.emfcamp.org/favourites.json?token=&hellip;'></textarea>
+        <div class="fav-actions">
+          <button id="fav-load" class="btn">Load favourites</button>
+          <button id="fav-clear" class="btn">Clear</button>
+        </div>
+        <span id="fav-status" class="fav-status"></span>
+      </div>
+    </details>
+
+    <select id="day-select" class="day-select" title="Jump to day"></select>
+  </div>
+
+  <main id="ec" class="calendar"></main>
+
+  <script src="vendor/event-calendar.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
