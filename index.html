@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EMF 2026 Schedule</title>
+  <meta name="description" content="Browse the Electromagnetic Field 2026 schedule as a calendar and mark favourites." />
+  <link rel="stylesheet" href="vendor/event-calendar.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>EMF&nbsp;2026 Schedule</h1>
+      <span class="tagline">Electromagnetic Field &middot; 16&ndash;19 July 2026</span>
+    </div>
+    <div class="header-actions">
+      <span id="status" class="status" role="status"></span>
+      <button id="reload" class="btn" title="Reload schedule">&#x21bb; Reload</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    <span id="banner-text"></span>
+    <button id="banner-close" class="banner-close" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <div class="toolbar">
+    <input id="search" class="search" type="search" placeholder="Search talks, workshops, people&hellip;" autocomplete="off" />
+
+    <label class="fav-toggle">
+      <input id="fav-only" type="checkbox" />
+      <span>&#9733; Favourites only</span>
+    </label>
+
+    <details class="filter-menu">
+      <summary>Types</summary>
+      <div id="type-filters" class="filter-list"></div>
+    </details>
+
+    <details class="filter-menu">
+      <summary>Venues</summary>
+      <div id="venue-filters" class="filter-list"></div>
+    </details>
+
+    <select id="day-select" class="day-select" title="Jump to day"></select>
+  </div>
+
+  <main id="ec" class="calendar"></main>
+
+  <!-- Event detail dialog -->
+  <div id="detail-overlay" class="overlay" hidden>
+    <div class="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <button id="detail-close" class="detail-close" aria-label="Close">&times;</button>
+      <span id="detail-type" class="pill"></span>
+      <h2 id="detail-title"></h2>
+      <p id="detail-when" class="detail-when"></p>
+      <p id="detail-where" class="detail-where"></p>
+      <p id="detail-names" class="detail-names"></p>
+      <div id="detail-desc" class="detail-desc"></div>
+      <div class="detail-buttons">
+        <button id="detail-fav" class="btn fav-btn"></button>
+        <a id="detail-link" class="btn" target="_blank" rel="noopener">Open on emfcamp.org &#8599;</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/event-calendar.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
