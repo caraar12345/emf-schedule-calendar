@@ -300,7 +300,6 @@
       slotMaxTime: "24:00:00",
       scrollTime: "08:00:00",
       slotDuration: "00:30:00",
-      slotHeight: 22,
       allDaySlot: false,
       dayMaxEvents: true,
       height: "100%",
