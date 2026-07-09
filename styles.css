@@ -201,6 +201,26 @@ body {
 .ec-event-title { font-weight: 600; }
 .ec-event-tag-venue { opacity: 0.85; font-size: 0.75em; }
 
+/* Short (<=30min) events: not enough height to stack time/title/venue,
+   so lay them out on one line with ellipsis instead of clipping the title. */
+.ec-event-compact .ec-event-body {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+}
+.ec-event-compact .ec-event-time,
+.ec-event-compact .ec-event-title,
+.ec-event-compact .ec-event-tag-venue {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ec-event-compact .ec-event-time { flex: 0 0 auto; }
+.ec-event-compact .ec-event-title { flex: 1 1 auto; min-width: 0; }
+.ec-event-compact .ec-event-tag-venue { flex: 0 1 auto; min-width: 0; }
+
 /* Detail dialog */
 .overlay {
   position: fixed;

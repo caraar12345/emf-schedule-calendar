@@ -246,10 +246,13 @@
     var star = fav ? '<span class="fav-star">★</span>' : "";
     var venue = ev.extendedProps.venue;
     var timeTxt = info.timeText ? '<div class="ec-event-time">' + info.timeText + "</div>" : "";
+    var durationMin = ev.end ? (ev.end - ev.start) / 60000 : Infinity;
+    var classNames = durationMin <= 30 ? ["ec-event-compact"] : [];
     return {
       html: timeTxt +
         '<div class="ec-event-title">' + escapeHtml(ev.title) + star + "</div>" +
-        '<div class="ec-event-tag-venue">' + escapeHtml(venue) + "</div>"
+        '<div class="ec-event-tag-venue">' + escapeHtml(venue) + "</div>",
+      classNames: classNames
     };
   }
 
@@ -272,6 +275,9 @@
       allDaySlot: false,
       dayMaxEvents: true,
       height: "100%",
+      editable: false,
+      eventStartEditable: false,
+      eventDurationEditable: false,
       headerToolbar: {
         start: "prev,next today",
         center: "title",
