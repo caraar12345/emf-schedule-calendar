@@ -26,7 +26,7 @@
   </div>
 
   <div class="toolbar">
-    <input id="search" class="search" type="search" placeholder="Search talks, workshops, people&hellip;" autocomplete="off" />
+    <input id="search" class="search" type="search" placeholder="Search talks, workshops, people&hellip;" autocomplete="off" aria-label="Search the schedule" />
 
     <label class="fav-toggle">
       <input id="fav-only" type="checkbox" />
@@ -52,6 +52,7 @@
           (or its URL) to highlight the sessions you&rsquo;ve starred on emfcamp.org.
         </p>
         <textarea id="fav-input" class="fav-textarea" rows="4"
+          aria-label="Paste your favourites.json contents or URL"
           placeholder='Paste favourites.json contents, or a link like https://www.emfcamp.org/favourites.json?token=&hellip;'></textarea>
         <div class="fav-actions">
           <button id="fav-load" class="btn">Load favourites</button>

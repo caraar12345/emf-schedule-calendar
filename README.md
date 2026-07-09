@@ -5,8 +5,9 @@ schedule as a calendar, with the ability to mark sessions as favourites.
 
 Built with [vkurko/calendar](https://github.com/vkurko/calendar)
 (`@event-calendar/build`), vendored into `vendor/` so the app is fully
-self-contained — **no build step and no server required**. Just open
-`index.html` or host the folder as static files.
+self-contained — **no build step required**. Serve the folder over HTTP (or
+host it as static files, e.g. on GitHub Pages) so that `fetch` works — see
+*Running it* below.
 
 ## Features
 

@@ -185,6 +185,10 @@
 
   // ---- Filters UI ----
   function buildFilterUI() {
+    // Rebuilt on every load(); reset selections so the checkboxes (recreated
+    // unchecked) match the filter state actually applied.
+    selectedTypes.clear();
+    selectedVenues.clear();
     els.typeFilters.innerHTML = "";
     Object.keys(TYPE_COLORS).forEach(function (t) {
       if (!rawItems.some(function (i) { return i.type === t; })) return;
@@ -231,9 +235,6 @@
       var dt = new Date(d + "T12:00:00");
       opt.textContent = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
       els.daySelect.appendChild(opt);
-    });
-    els.daySelect.addEventListener("change", function () {
-      if (ec) ec.setOption("date", els.daySelect.value);
     });
     return keys;
   }
@@ -352,6 +353,9 @@
 
   // ---- Wire up ----
   els.reload.addEventListener("click", load);
+  els.daySelect.addEventListener("change", function () {
+    if (ec) ec.setOption("date", els.daySelect.value);
+  });
   els.search.addEventListener("input", debounce(refresh, 150));
   els.favOnly.addEventListener("change", refresh);
   els.favLoad.addEventListener("click", loadFavouritesFromInput);
